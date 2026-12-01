@@ -1,6 +1,6 @@
 /****************************************************************************
  * Treinamento PX4 - Lab 4A: guardião de inclinação
- * PONTO DE PARTIDA: implemente update() seguindo o diagrama abaixo
+ * GABARITO
  *
  * Lógica pura (sem uORB, sem PX4): recebe tempo, inclinação e estado do
  * veículo e decide quando disparar o pouso. Por não depender do PX4, esta
@@ -49,22 +49,49 @@ public:
 	 */
 	bool update(uint64_t now_us, float tilt_rad, bool armed, bool in_air)
 	{
-		// TODO: implemente a máquina de estados do diagrama no topo do arquivo.
-		//
-		// Regras:
-		//  - desarmado: volta para Idle e retorna false (vale para qualquer estado)
-		//  - Idle -> Monitoring quando estiver no ar
-		//  - Monitoring -> Idle se pousou; -> Exceeding se tilt > _limit
-		//    (guarde now_us em _exceed_start)
-		//  - Exceeding -> Idle se pousou; -> Monitoring se tilt < _limit - _hysteresis;
-		//    -> Triggered se (now_us - _exceed_start) >= _hold_time  => retorna true
-		//  - Triggered: fica parado até desarmar
-		//
-		// Só retorna true no ciclo exato do disparo.
-		(void)now_us;
-		(void)tilt_rad;
-		(void)armed;
-		(void)in_air;
+		if (!armed) {
+			_state = State::Idle;
+			return false;
+		}
+
+		switch (_state) {
+		case State::Idle:
+			if (in_air) {
+				_state = State::Monitoring;
+			}
+
+			break;
+
+		case State::Monitoring:
+			if (!in_air) {
+				_state = State::Idle;
+
+			} else if (tilt_rad > _limit) {
+				_state = State::Exceeding;
+				_exceed_start = now_us;
+			}
+
+			break;
+
+		case State::Exceeding:
+			if (!in_air) {
+				_state = State::Idle;
+
+			} else if (tilt_rad < _limit - _hysteresis) {
+				_state = State::Monitoring;
+
+			} else if (now_us - _exceed_start >= _hold_time) {
+				_state = State::Triggered;
+				return true;
+			}
+
+			break;
+
+		case State::Triggered:
+			// fica aqui até desarmar (tratado no início)
+			break;
+		}
+
 		return false;
 	}
 

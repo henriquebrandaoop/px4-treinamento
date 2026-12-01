@@ -1,6 +1,6 @@
 /****************************************************************************
  * Treinamento PX4 - Lab 4A: guardião de inclinação
- * PONTO DE PARTIDA
+ * GABARITO
  ****************************************************************************/
 
 #include "TiltGuard.hpp"
@@ -64,25 +64,40 @@ void TiltGuard::Run()
 		return;
 	}
 
-	// TODO: chame _logic.update(...) com os dados de tilt_status.
-	//       Se retornar true: incremente _trigger_count, avise o QGC com
-	//       mavlink_log_critical(&_mavlink_log_pub, ...) e chame send_land_command().
+	const bool trigger = _logic.update(tilt.timestamp, tilt.tilt, tilt.armed, tilt.in_air);
+
+	if (trigger) {
+		_trigger_count++;
+		mavlink_log_critical(&_mavlink_log_pub, "TiltGuard: %.1f graus por %.1f s, pousando",
+				     (double)math::degrees(tilt.tilt), (double)_param_trn_grd_time.get());
+		send_land_command();
+	}
 }
 
 void TiltGuard::send_land_command()
 {
 	vehicle_command_s cmd{};
+	cmd.command = vehicle_command_s::VEHICLE_CMD_NAV_LAND;
 
-	// TODO: monte o comando de pouso.
-	//  - cmd.command = vehicle_command_s::VEHICLE_CMD_NAV_LAND
-	//  - param1..param7 = NAN  ("não especificado": pousa onde está)
-	//    (param5 e param6 são double: use (double)NAN)
-	//  - target_system/target_component e source_system/source_component
-	//    = _vehicle_status.system_id / _vehicle_status.component_id
-	//  - from_external = false
-	//  - timestamp = hrt_absolute_time()
-	// Depois publique com _vehicle_command_pub.publish(cmd).
-	(void)cmd;
+	// NAN = "não especificado": pousa onde está, mantendo o yaw atual
+	cmd.param1 = NAN;
+	cmd.param2 = NAN;
+	cmd.param3 = NAN;
+	cmd.param4 = NAN;
+	cmd.param5 = (double)NAN;
+	cmd.param6 = (double)NAN;
+	cmd.param7 = NAN;
+
+	// Quem manda e para quem: o próprio veículo (commander aceita comandos
+	// com target_system/target_component iguais aos seus).
+	cmd.target_system = _vehicle_status.system_id;
+	cmd.target_component = _vehicle_status.component_id;
+	cmd.source_system = _vehicle_status.system_id;
+	cmd.source_component = _vehicle_status.component_id;
+	cmd.from_external = false;
+
+	cmd.timestamp = hrt_absolute_time();
+	_vehicle_command_pub.publish(cmd);
 }
 
 int TiltGuard::print_status()

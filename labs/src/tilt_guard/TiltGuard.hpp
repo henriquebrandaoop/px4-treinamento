@@ -1,6 +1,6 @@
 /****************************************************************************
  * Treinamento PX4 - Lab 4A: guardião de inclinação
- * PONTO DE PARTIDA
+ * GABARITO
  *
  * Assina tilt_status (publicado pelo tilt_monitor) e, se a inclinação ficar
  * acima de TRN_GRD_TILT por mais de TRN_GRD_TIME, manda o veículo pousar

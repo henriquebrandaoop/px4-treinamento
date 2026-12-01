@@ -1,0 +1,20 @@
+# Parâmetros do módulo tilt_monitor (Treinamento PX4 - lab 3C)
+# O build gera o código C++ e a documentação (QGC) a partir deste arquivo.
+module_name: tilt_monitor
+
+parameters:
+    - group: Treinamento
+      definitions:
+        TRN_TILT_WARN:
+            description:
+                short: Limite de inclinação para aviso
+                long: |
+                  Quando a inclinação do veículo passa deste valor, o campo
+                  tilt_exceeded do tópico tilt_status vai para true.
+            type: float
+            unit: deg
+            min: 1
+            max: 90
+            decimal: 1
+            increment: 0.5
+            default: 30

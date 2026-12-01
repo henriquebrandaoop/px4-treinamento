@@ -1,11 +1,12 @@
 /****************************************************************************
- * Treinamento PX4 - Lab 3B: monitor de inclinação em work queue
+ * Treinamento PX4 - Lab 3C: parâmetros próprios
  * GABARITO
  ****************************************************************************/
 
 #include "TiltMonitor.hpp"
 
 TiltMonitor::TiltMonitor() :
+	ModuleParams(nullptr),
 	ScheduledWorkItem(MODULE_NAME, px4::wq_configurations::lp_default)
 {
 	// O tópico só aparece no "uorb top" depois do primeiro publish.
@@ -21,6 +22,8 @@ TiltMonitor::~TiltMonitor()
 
 bool TiltMonitor::init()
 {
+	parameters_update(true);
+
 	// Executa Run() a cada 20 ms (50 Hz), independente de quem publica o quê.
 	ScheduleOnInterval(20_ms);
 	return true;
@@ -36,6 +39,8 @@ void TiltMonitor::Run()
 
 	perf_begin(_cycle_perf);
 	perf_count(_interval_perf);
+
+	parameters_update();
 
 	const hrt_abstime now = hrt_absolute_time();
 	const float dt = (_last_run > 0) ? math::constrain((now - _last_run) * 1e-6f, 0.f, 0.1f) : 0.f;
@@ -83,6 +88,16 @@ void TiltMonitor::Run()
 		if (_status.armed) {
 			_status.tilt_max = math::max(_status.tilt_max, tilt);
 		}
+
+		// Compara com o limite do parâmetro (em graus no QGC, em rad aqui)
+		const bool exceeded = tilt > math::radians(_param_trn_tilt_warn.get());
+
+		if (exceeded && !_status.tilt_exceeded) {
+			PX4_WARN("inclinação %.1f graus acima do limite (%.1f)",
+				 (double)math::degrees(tilt), (double)_param_trn_tilt_warn.get());
+		}
+
+		_status.tilt_exceeded = exceeded;
 	}
 
 	// 4) Tempo de voo
@@ -97,8 +112,22 @@ void TiltMonitor::Run()
 	perf_end(_cycle_perf);
 }
 
+void TiltMonitor::parameters_update(bool force)
+{
+	// SubscriptionInterval: no máximo uma checagem por segundo
+	if (_parameter_update_sub.updated() || force) {
+		parameter_update_s update;
+		_parameter_update_sub.copy(&update);	// limpa a flag "updated"
+
+		// relê todos os parâmetros declarados em DEFINE_PARAMETERS
+		updateParams();
+	}
+}
+
 int TiltMonitor::print_status()
 {
+	PX4_INFO("limite TRN_TILT_WARN: %.1f graus | acima do limite: %s",
+		 (double)_param_trn_tilt_warn.get(), _status.tilt_exceeded ? "SIM" : "não");
 	PX4_INFO("armado: %s | no ar: %s", _status.armed ? "sim" : "não", _status.in_air ? "sim" : "não");
 	PX4_INFO("tilt: %.1f graus | tilt máx: %.1f graus | tempo de voo: %.1f s",
 		 (double)math::degrees(_status.tilt),
@@ -146,7 +175,7 @@ int TiltMonitor::print_usage(const char *reason)
 	PRINT_MODULE_DESCRIPTION(
 		R"DESCR_STR(
 ### Description
-Lab 3B do treinamento PX4: calcula a inclinação do veículo a 50 Hz e publica tilt_status.
+Lab 3C do treinamento PX4: calcula a inclinação a 50 Hz, compara com TRN_TILT_WARN e publica tilt_status.
 
 )DESCR_STR");
 

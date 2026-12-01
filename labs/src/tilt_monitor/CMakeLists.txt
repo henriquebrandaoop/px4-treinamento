@@ -1,4 +1,4 @@
-# Treinamento PX4 - Lab 3B
+# Treinamento PX4 - Lab 3C
 #
 # Atenção: em módulos EXTERNOS não use "DEPENDS px4_work_queue" (ou outras
 # bibliotecas internas do PX4). Os módulos externos são configurados antes
@@ -10,4 +10,6 @@ px4_add_module(
 	SRCS
 		TiltMonitor.cpp
 		TiltMonitor.hpp
+	MODULE_CONFIG
+		module.yaml
 )

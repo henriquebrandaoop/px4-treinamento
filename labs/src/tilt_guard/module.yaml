@@ -1,0 +1,34 @@
+# Parâmetros do módulo tilt_guard (Treinamento PX4 - lab 4A)
+module_name: tilt_guard
+
+parameters:
+    - group: Treinamento
+      definitions:
+        TRN_GRD_EN:
+            description:
+                short: Habilita o guardião de inclinação
+            type: boolean
+            default: 1
+        TRN_GRD_TILT:
+            description:
+                short: Inclinação máxima antes de forçar o pouso
+            type: float
+            unit: deg
+            min: 5
+            max: 80
+            decimal: 1
+            increment: 0.5
+            default: 35
+        TRN_GRD_TIME:
+            description:
+                short: Tempo acima do limite antes de forçar o pouso
+                long: |
+                  A inclinação precisa ficar continuamente acima de TRN_GRD_TILT
+                  durante este tempo para o guardião disparar.
+            type: float
+            unit: s
+            min: 0
+            max: 10
+            decimal: 2
+            increment: 0.05
+            default: 0.5

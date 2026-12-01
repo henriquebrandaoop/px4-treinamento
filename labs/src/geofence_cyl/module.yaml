@@ -1,0 +1,31 @@
+# Parâmetros do módulo geofence_cyl (Treinamento PX4 - lab 4B)
+module_name: geofence_cyl
+
+parameters:
+    - group: Treinamento
+      definitions:
+        TRN_GF_EN:
+            description:
+                short: Habilita a geocerca cilíndrica do treinamento
+            type: boolean
+            default: 1
+        TRN_GF_RAD:
+            description:
+                short: Raio da geocerca (distância horizontal até o home)
+            type: float
+            unit: m
+            min: 5
+            max: 1000
+            decimal: 1
+            increment: 1
+            default: 50
+        TRN_GF_ALT:
+            description:
+                short: Altura máxima acima do home
+            type: float
+            unit: m
+            min: 2
+            max: 500
+            decimal: 1
+            increment: 1
+            default: 30

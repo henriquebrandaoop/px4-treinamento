@@ -1,0 +1,7 @@
+labs/_backup_*/
+__pycache__/
+*.pyc
+*.csv
+*.png
+*.ulg
+.gabarito/

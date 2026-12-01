@@ -1,0 +1,15 @@
+diff --git a/src/modules/logger/logged_topics.cpp b/src/modules/logger/logged_topics.cpp
+index bdca16e..aab4a01 100644
+--- a/src/modules/logger/logged_topics.cpp
++++ b/src/modules/logger/logged_topics.cpp
+@@ -45,6 +45,10 @@ using namespace px4::logger;
+ 
+ void LoggedTopics::add_default_topics()
+ {
++	// Treinamento PX4 (lab 3B): tópico próprio. Se a mensagem não existir no
++	// build, add_topic() apenas retorna false e nada acontece.
++	add_topic("tilt_status", 100);
++
+ 	add_topic("action_request");
+ 	add_topic("actuator_armed");
+ 	add_optional_topic("actuator_controls_status_0", 300);

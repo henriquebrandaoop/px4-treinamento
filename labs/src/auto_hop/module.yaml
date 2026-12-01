@@ -1,0 +1,26 @@
+# Parâmetros do módulo auto_hop (Treinamento PX4 - lab 4C)
+module_name: auto_hop
+
+parameters:
+    - group: Treinamento
+      definitions:
+        TRN_HOP_ALT:
+            description:
+                short: Altura do salto acima do home
+            type: float
+            unit: m
+            min: 1
+            max: 50
+            decimal: 1
+            increment: 0.5
+            default: 5
+        TRN_HOP_TIME:
+            description:
+                short: Tempo pairando antes de pousar
+            type: float
+            unit: s
+            min: 0
+            max: 120
+            decimal: 1
+            increment: 1
+            default: 10

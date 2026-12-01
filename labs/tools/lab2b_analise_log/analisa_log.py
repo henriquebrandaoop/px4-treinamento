@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Treinamento PX4 - Lab 2B: análise de log ULog com pyulog
-PONTO DE PARTIDA: complete as funções marcadas com TODO
+GABARITO
 
 Uso:
     python3 analisa_log.py LOG.ulg --listar
@@ -71,11 +71,10 @@ def exporta_csv(ulog, topico, saida):
 def quat_para_euler(w, x, y, z):
     """Quaternion (Hamilton, w primeiro) -> roll, pitch, yaw [rad].
     Funciona com escalares ou arrays numpy."""
-    # TODO: implemente as fórmulas de conversão (use np.arctan2 e np.arcsin).
-    #   roll  = atan2(2(wx + yz), 1 - 2(x² + y²))
-    #   pitch = asin(2(wy - zx))        (limite o argumento a [-1, 1] com np.clip)
-    #   yaw   = atan2(2(wz + xy), 1 - 2(y² + z²))
-    raise NotImplementedError("quat_para_euler")
+    roll = np.arctan2(2.0 * (w * x + y * z), 1.0 - 2.0 * (x * x + y * y))
+    pitch = np.arcsin(np.clip(2.0 * (w * y - z * x), -1.0, 1.0))
+    yaw = np.arctan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z))
+    return roll, pitch, yaw
 
 
 def angulo_do_topico(d, prefixo, eixo):
@@ -89,15 +88,45 @@ def metricas_degrau(t, sp, med):
     """Acha o maior 'degrau' do setpoint e mede a resposta.
 
     Retorna dict com: inicio [s], amplitude [graus], subida_10_90 [s],
-    overshoot [%]. Retorna None quando não dá para medir.
+    overshoot [%]. Valores None quando não dá para medir.
     """
-    # TODO (desafio): implemente.
-    #  1. ache o instante i0 em que o setpoint muda mais em 100 ms
-    #  2. valor antes = média do setpoint nos 0.2 s antes de i0;
-    #     valor alvo  = média entre 0.5 s e 1.5 s depois de i0
-    #  3. normalize a resposta medida: 0 = valor antes, 1 = valor alvo
-    #  4. tempo de subida = t(90%) - t(10%); overshoot = (pico - 1) * 100
-    return None
+    if len(t) < 50:
+        return None
+
+    dt = np.median(np.diff(t))
+    janela = max(1, int(0.1 / dt))                 # 100 ms
+    variacao = np.abs(sp[janela:] - sp[:-janela])
+    i0 = int(np.argmax(variacao))                  # início aproximado do degrau
+
+    antes = slice(max(0, i0 - int(0.2 / dt)), i0 + 1)
+    depois = slice(i0 + int(0.5 / dt), i0 + int(1.5 / dt))
+    if depois.stop >= len(t):
+        return None
+
+    sp0, sp1 = np.mean(sp[antes]), np.mean(sp[depois])
+    amp = sp1 - sp0
+    if abs(amp) < math.radians(2.0):               # degrau pequeno demais
+        return None
+
+    # resposta normalizada: 0 = valor antes, 1 = valor alvo
+    fim = min(len(t), i0 + int(2.0 / dt))
+    resp = (med[i0:fim] - np.mean(med[antes])) / amp
+    tt = t[i0:fim] - t[i0]
+
+    def cruza(nivel):
+        idx = np.where(resp >= nivel)[0]
+        return tt[idx[0]] if len(idx) else None
+
+    t10, t90 = cruza(0.1), cruza(0.9)
+    subida = (t90 - t10) if (t10 is not None and t90 is not None) else None
+    overshoot = max(0.0, (np.max(resp) - 1.0) * 100.0)
+
+    return {
+        'inicio': t[i0],
+        'amplitude': math.degrees(amp),
+        'subida_10_90': subida,
+        'overshoot': overshoot,
+    }
 
 
 def analisa_eixo(ulog, eixo, png=None):
@@ -122,7 +151,8 @@ def analisa_eixo(ulog, eixo, png=None):
     erro = np.degrees(sp_i - med)
     print(f"Eixo: {eixo}")
     print(f"  trecho analisado: {t[0]:.1f} s a {t[-1]:.1f} s ({len(t)} amostras)")
-    # TODO: imprima o erro RMS e o erro máximo (em módulo), em graus.
+    print(f"  erro RMS:    {np.sqrt(np.mean(erro ** 2)):.2f} graus")
+    print(f"  erro máximo: {np.max(np.abs(erro)):.2f} graus")
 
     m = metricas_degrau(t, sp_i, med)
     if m is None:

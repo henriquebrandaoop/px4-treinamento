@@ -1,6 +1,6 @@
 /****************************************************************************
  * Treinamento PX4 - Lab 4B: geocerca cilíndrica
- * PONTO DE PARTIDA
+ * GABARITO
  ****************************************************************************/
 
 #include "GeofenceCyl.hpp"
@@ -62,10 +62,11 @@ void GeofenceCyl::Run()
 		return;
 	}
 
-	// TODO 1: calcule a distância horizontal até o home (_horizontal_dist) e a
-	//         altura acima do home (_height).
-	//         Referencial local NED: x = norte, y = leste, z = PARA BAIXO.
-	//         Use _lpos.x/y/z e _home.x/y/z.
+	// Referencial local NED: x = norte, y = leste, z = para baixo
+	const float dx = _lpos.x - _home.x;
+	const float dy = _lpos.y - _home.y;
+	_horizontal_dist = sqrtf(dx * dx + dy * dy);
+	_height = -(_lpos.z - _home.z);		// z cresce para baixo
 
 	const bool armed = (_vehicle_status.arming_state == vehicle_status_s::ARMING_STATE_ARMED);
 
@@ -73,11 +74,23 @@ void GeofenceCyl::Run()
 		return;
 	}
 
-	// TODO 2: verifique se saiu do raio (TRN_GF_RAD) ou passou da altura
-	//         (TRN_GF_ALT). Se sim:
-	//           - marque _breached = true (dispara só uma vez por voo)
-	//           - avise o QGC com mavlink_log_critical dizendo qual limite foi violado
-	//           - send_vehicle_command(vehicle_command_s::VEHICLE_CMD_NAV_RETURN_TO_LAUNCH)
+	const bool out_radius = _horizontal_dist > _param_trn_gf_rad.get();
+	const bool out_height = _height > _param_trn_gf_alt.get();
+
+	if (out_radius || out_height) {
+		_breached = true;
+
+		if (out_radius) {
+			mavlink_log_critical(&_mavlink_log_pub, "Geocerca TRN: %.0f m do home (limite %.0f), RTL",
+					     (double)_horizontal_dist, (double)_param_trn_gf_rad.get());
+
+		} else {
+			mavlink_log_critical(&_mavlink_log_pub, "Geocerca TRN: %.0f m de altura (limite %.0f), RTL",
+					     (double)_height, (double)_param_trn_gf_alt.get());
+		}
+
+		send_vehicle_command(vehicle_command_s::VEHICLE_CMD_NAV_RETURN_TO_LAUNCH);
+	}
 }
 
 void GeofenceCyl::send_vehicle_command(uint32_t command)

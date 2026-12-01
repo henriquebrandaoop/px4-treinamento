@@ -1,6 +1,6 @@
 /****************************************************************************
  * Treinamento PX4 - Lab 4B: geocerca cilíndrica
- * PONTO DE PARTIDA
+ * GABARITO
  *
  * Define um cilindro centrado no home: raio TRN_GF_RAD e altura TRN_GF_ALT.
  * Se o veículo sair do cilindro em voo, o módulo pede RTL ao commander.

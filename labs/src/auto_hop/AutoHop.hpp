@@ -1,6 +1,6 @@
 /****************************************************************************
  * Treinamento PX4 - Lab 4C: salto automático ("auto hop")
- * PONTO DE PARTIDA
+ * GABARITO
  *
  * Com o comando "auto_hop go" o módulo faz sozinho:
  *   decolar até TRN_HOP_ALT -> pairar TRN_HOP_TIME segundos -> pousar.

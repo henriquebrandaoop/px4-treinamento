@@ -1,6 +1,6 @@
 /****************************************************************************
  * Treinamento PX4 - Lab 4C: salto automático ("auto hop")
- * PONTO DE PARTIDA: o estado Idle está pronto como exemplo; complete os outros
+ * GABARITO
  ****************************************************************************/
 
 #include "AutoHop.hpp"
@@ -179,34 +179,62 @@ void AutoHop::Run()
 		break;
 
 	case State::WaitTakeoffAck:
-		// TODO: se check_ack(result) e result == VEHICLE_CMD_RESULT_ACCEPTED,
-		//       mande VEHICLE_CMD_COMPONENT_ARM_DISARM com param1 = ARMING_ACTION_ARM
-		//       e vá para WaitArmed. Se o ack vier com outro resultado,
-		//       finish("decolagem recusada..."). Se passar de ACK_TIMEOUT sem
-		//       resposta, finish(...) também.
-		(void)result;
+		if (check_ack(result)) {
+			if (result == vehicle_command_ack_s::VEHICLE_CMD_RESULT_ACCEPTED) {
+				send_vehicle_command(vehicle_command_s::VEHICLE_CMD_COMPONENT_ARM_DISARM,
+						     static_cast<float>(vehicle_command_s::ARMING_ACTION_ARM));
+				set_state(State::WaitArmed);
+
+			} else {
+				finish("decolagem recusada pelo commander");
+			}
+
+		} else if (in_state > ACK_TIMEOUT) {
+			finish("sem resposta ao pedido de decolagem");
+		}
+
 		break;
 
 	case State::WaitArmed:
-		// TODO: armado -> Climbing. Ack recusado ou ARM_TIMEOUT -> finish(...).
+		if (armed) {
+			set_state(State::Climbing);
+
+		} else if (check_ack(result) && result != vehicle_command_ack_s::VEHICLE_CMD_RESULT_ACCEPTED) {
+			finish("armar recusado (veja as mensagens de preflight)");
+
+		} else if (in_state > ARM_TIMEOUT) {
+			finish("nao armou a tempo");
+		}
+
 		break;
 
 	case State::Climbing:
-		// TODO: quando height >= TRN_HOP_ALT - 0.3 m -> avise o QGC e vá para
-		//       Hovering. Se passar de CLIMB_TIMEOUT, mande NAV_LAND e vá para Landing.
-		//       Cuidado: height pode ser NAN (use PX4_ISFINITE).
-		(void)height;
+		if (PX4_ISFINITE(height) && height >= _param_trn_hop_alt.get() - 0.3f) {
+			mavlink_log_info(&_mavlink_log_pub, "AutoHop: %.1f m, pairando %.0f s",
+					 (double)height, (double)_param_trn_hop_time.get());
+			set_state(State::Hovering);
+
+		} else if (in_state > CLIMB_TIMEOUT) {
+			send_vehicle_command(vehicle_command_s::VEHICLE_CMD_NAV_LAND);
+			mavlink_log_warning(&_mavlink_log_pub, "AutoHop: subida demorou demais, pousando");
+			set_state(State::Landing);
+		}
+
 		break;
 
 	case State::Hovering:
-		// TODO: depois de TRN_HOP_TIME segundos (in_state está em us),
-		//       mande VEHICLE_CMD_NAV_LAND e vá para Landing.
-		(void)in_state;
+		if (in_state > static_cast<hrt_abstime>(_param_trn_hop_time.get() * 1e6f)) {
+			send_vehicle_command(vehicle_command_s::VEHICLE_CMD_NAV_LAND);
+			set_state(State::Landing);
+		}
+
 		break;
 
 	case State::Landing:
-		// TODO: quando desarmar (o PX4 desarma sozinho após pousar),
-		//       finish("salto concluido").
+		if (!armed) {
+			finish("salto concluido");
+		}
+
 		break;
 	}
 }

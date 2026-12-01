@@ -6,6 +6,7 @@ O material teórico, o passo a passo de cada lab e os gabaritos comentados estã
 de cada lab (na `main`) e a solução de referência (uma branch por lab).
 
 Versão do PX4 usada em todo o treinamento: veja o arquivo `PX4_VERSION` (hoje, **v1.17.0**).
+O PX4 vem junto, como submódulo na pasta `PX4-Autopilot/`, já fixado nessa versão.
 
 ## Como o repositório funciona
 
@@ -14,11 +15,16 @@ para isso, o `EXTERNAL_MODULES_LOCATION`: você aponta para uma pasta que tenha 
 `msg/` e o build inclui os módulos e mensagens dela como se fossem nativos. Assim você
 não suja o repositório do PX4 e pode trocar entre o seu código e o gabarito com um comando.
 
+O próprio PX4 fica dentro deste repositório como **submódulo** git (`PX4-Autopilot/`),
+apontando para o commit da versão do treinamento. Um único clone traz tudo, e ninguém
+compila com uma versão diferente por engano.
+
 ```
 px4-treinamento/                (branch main)
 ├── PX4_VERSION                 versão fixada do PX4 (tag do git)
+├── PX4-Autopilot/              o PX4, como submódulo (não edite aqui dentro)
 ├── scripts/
-│   ├── setup_px4.sh            clona/ajusta o PX4 na versão certa e aplica o patch
+│   ├── setup_px4.sh            baixa o submódulo do PX4 e aplica o patch
 │   ├── build.sh                compila/roda o PX4 com uma árvore de módulos externos
 │   ├── novo_lab.sh             traz a solução de um lab para labs/ (para quem ficou para trás)
 │   └── lib_gabarito.sh         funções usadas pelos dois scripts acima
@@ -60,11 +66,11 @@ git diff main origin/gabarito/lab4a -- labs/
 ## Primeiros passos
 
 ```bash
-# 1. clone este repositório ao lado do PX4
-git clone https://github.com/henriquebrandaoop/px4-treinamento.git ~/px4-treinamento
+# 1. clone este repositório já com o PX4 dentro (demora: são alguns GB)
+git clone --recursive https://github.com/henriquebrandaoop/px4-treinamento.git ~/px4-treinamento
 cd ~/px4-treinamento
 
-# 2. prepare o PX4 na versão do treinamento (use --deps na primeira vez)
+# 2. aplique o patch do treinamento e instale as dependências (--deps só na primeira vez)
 ./scripts/setup_px4.sh --deps
 
 # 3. compile e rode com o simulador leve (SIH, sem Gazebo)
@@ -76,6 +82,18 @@ attitude_monitor start
 
 Para usar o Gazebo em vez do SIH: `./scripts/build.sh labs gz`.
 O QGroundControl conecta sozinho nos dois casos (UDP 14550).
+
+Clonou sem o `--recursive`? Sem problema: o `setup_px4.sh` baixa o submódulo.
+Não use `--depth` nem `--shallow-submodules`: o build do PX4 precisa das tags do git.
+
+### Cuidados com o submódulo
+
+- Não edite nem faça commit dentro de `PX4-Autopilot/`. Todo o seu código fica em `labs/`.
+  A única alteração no PX4 é o patch de `px4_patches/`, aplicado pelo `setup_px4.sh`.
+- Depois de um `git pull` que mude a versão do PX4, rode `./scripts/setup_px4.sh` de novo.
+- `make clean` e `make distclean` dentro de `PX4-Autopilot/` só afetam o PX4; seus labs
+  ficam fora dele. Depois de um `distclean`, rode o `setup_px4.sh` para baixar os
+  submódulos do PX4 e reaplicar o patch.
 
 ## Rodando um gabarito
 
@@ -110,7 +128,7 @@ O primeiro `make tests` compila o alvo de testes inteiro do PX4 (bem demorado). 
 para recompilar e rodar só o seu teste:
 
 ```bash
-cd ~/PX4-Autopilot
+cd ~/px4-treinamento/PX4-Autopilot
 cmake --build build/px4_sitl_test --target unit-TiltGuardLogic
 ./build/px4_sitl_test/unit-TiltGuardLogic
 ```

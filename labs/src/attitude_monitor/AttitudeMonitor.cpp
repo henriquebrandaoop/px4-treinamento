@@ -1,9 +1,6 @@
 /****************************************************************************
  * Treinamento PX4 - Lab 3A: monitor de atitude
- * PONTO DE PARTIDA
- *
- * O esqueleto já compila e o módulo já inicia/para. Seu trabalho é preencher
- * os TODOs. Procure por "TODO" neste arquivo.
+ * GABARITO
  ****************************************************************************/
 
 #include "AttitudeMonitor.hpp"
@@ -23,26 +20,27 @@ void AttitudeMonitor::run()
 	while (!should_exit()) {
 
 		vehicle_attitude_s att{};
-		(void)att;	// remova esta linha quando usar 'att'
 
-		// TODO 1: leia o tópico com _vehicle_attitude_sub.update(&att).
-		//         update() só retorna true se chegou uma amostra nova.
-		if (false /* troque pela chamada de update() */) {
+		// update() só retorna true (e copia o dado) se chegou uma amostra nova
+		// desde a última leitura.
+		if (_vehicle_attitude_sub.update(&att)) {
 
-			// TODO 2: monte um matrix::Quatf a partir de att.q e converta para
-			//         matrix::Eulerf, guardando em _euler.
-			//         Dica: matrix::Quatf q(att.q);  _euler = matrix::Eulerf(q);
-
-			// TODO 3: guarde att.timestamp em _last_timestamp e incremente _samples.
+			// q = [w, x, y, z], rotação do corpo (FRD) para a terra (NED)
+			const matrix::Quatf q(att.q);
+			_euler = matrix::Eulerf(q);
+			_last_timestamp = att.timestamp;
+			_samples++;
 
 			if (_verbose) {
-				// TODO 4: imprima roll, pitch e yaw em GRAUS com PX4_INFO.
-				//         _euler.phi() = roll, theta() = pitch, psi() = yaw (em rad).
-				//         math::degrees() converte. Em PX4_INFO, floats precisam
-				//         de cast para (double).
+				PX4_INFO("roll: %7.2f  pitch: %7.2f  yaw: %7.2f  [graus]",
+					 (double)math::degrees(_euler.phi()),
+					 (double)math::degrees(_euler.theta()),
+					 (double)math::degrees(_euler.psi()));
 			}
 		}
 
+		// dorme até o próximo ciclo. Repare: o tópico é publicado a ~250 Hz,
+		// mas nós só olhamos para ele na taxa que escolhemos.
 		px4_usleep(period_us);
 	}
 }
@@ -52,8 +50,16 @@ int AttitudeMonitor::print_status()
 	PX4_INFO("taxa: %.1f Hz | amostras lidas: %" PRIu32 " | impressão: %s",
 		 (double)_rate_hz, _samples, _verbose ? "ligada" : "desligada");
 
-	// TODO 5 (opcional): se já houver amostra (_last_timestamp > 0), mostre há
-	//         quanto tempo ela chegou (hrt_elapsed_time) e os ângulos em graus.
+	if (_last_timestamp > 0) {
+		PX4_INFO("última atitude (há %.2f s): roll %.2f  pitch %.2f  yaw %.2f [graus]",
+			 (double)(hrt_elapsed_time(&_last_timestamp) * 1e-6f),
+			 (double)math::degrees(_euler.phi()),
+			 (double)math::degrees(_euler.theta()),
+			 (double)math::degrees(_euler.psi()));
+
+	} else {
+		PX4_INFO("nenhuma amostra de vehicle_attitude recebida ainda");
+	}
 
 	return 0;
 }
@@ -83,6 +89,7 @@ AttitudeMonitor *AttitudeMonitor::instantiate(int argc, char *argv[])
 	int ch;
 	const char *myoptarg = nullptr;
 
+	// "-r <Hz>" define a taxa de impressão
 	while ((ch = px4_getopt(argc, argv, "r:", &myoptind, &myoptarg)) != EOF) {
 		switch (ch) {
 		case 'r':
@@ -95,7 +102,10 @@ AttitudeMonitor *AttitudeMonitor::instantiate(int argc, char *argv[])
 		}
 	}
 
-	// TODO 6: recuse taxas fora de [0.1, 50] Hz (print_usage + return nullptr).
+	if (!(rate_hz >= 0.1f && rate_hz <= 50.f)) {
+		print_usage("a taxa deve estar entre 0.1 e 50 Hz");
+		return nullptr;
+	}
 
 	AttitudeMonitor *instance = new AttitudeMonitor(rate_hz);
 
@@ -113,8 +123,16 @@ int AttitudeMonitor::custom_command(int argc, char *argv[])
 		return 1;
 	}
 
-	// TODO 7: implemente os comandos "quiet" e "verbose", que mudam
-	//         get_instance()->_verbose. Use strcmp(argv[0], "quiet").
+	// "attitude_monitor quiet" / "attitude_monitor verbose"
+	if (!strcmp(argv[0], "quiet")) {
+		get_instance()->_verbose = false;
+		return 0;
+	}
+
+	if (!strcmp(argv[0], "verbose")) {
+		get_instance()->_verbose = true;
+		return 0;
+	}
 
 	return print_usage("comando desconhecido");
 }

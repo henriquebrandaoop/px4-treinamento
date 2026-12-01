@@ -1,6 +1,6 @@
 /****************************************************************************
  * Treinamento PX4 - Lab 3A: monitor de atitude
- * PONTO DE PARTIDA (complete os TODOs no .cpp)
+ * GABARITO
  *
  * Módulo que roda na sua própria task (thread), lê o tópico vehicle_attitude
  * e imprime roll/pitch/yaw em graus numa taxa configurável.

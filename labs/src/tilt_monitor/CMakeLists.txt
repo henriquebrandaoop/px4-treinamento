@@ -1,4 +1,4 @@
-# Treinamento PX4 - Lab 3C
+# Treinamento PX4 - Lab 3D
 #
 # Atenção: em módulos EXTERNOS não use "DEPENDS px4_work_queue" (ou outras
 # bibliotecas internas do PX4). Os módulos externos são configurados antes

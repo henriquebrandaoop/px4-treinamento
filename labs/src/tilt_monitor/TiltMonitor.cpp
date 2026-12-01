@@ -1,5 +1,5 @@
 /****************************************************************************
- * Treinamento PX4 - Lab 3C: parâmetros próprios
+ * Treinamento PX4 - Lab 3D: avisos para o operador
  * GABARITO
  ****************************************************************************/
 
@@ -89,15 +89,31 @@ void TiltMonitor::Run()
 			_status.tilt_max = math::max(_status.tilt_max, tilt);
 		}
 
-		// Compara com o limite do parâmetro (em graus no QGC, em rad aqui)
-		const bool exceeded = tilt > math::radians(_param_trn_tilt_warn.get());
+		// Limite com histerese: entra acima de TRN_TILT_WARN e só sai abaixo
+		// de (TRN_TILT_WARN - 2 graus). Sem isso, perto do limite o aviso
+		// ligaria e desligaria dezenas de vezes por segundo.
+		const float limit_deg = _param_trn_tilt_warn.get();
+		const float tilt_deg = math::degrees(tilt);
 
-		if (exceeded && !_status.tilt_exceeded) {
-			PX4_WARN("inclinação %.1f graus acima do limite (%.1f)",
-				 (double)math::degrees(tilt), (double)_param_trn_tilt_warn.get());
+		if (!_status.tilt_exceeded && tilt_deg > limit_deg) {
+			_status.tilt_exceeded = true;
+
+			// Só avisa em voo e respeitando o intervalo mínimo
+			if (_status.armed && hrt_elapsed_time(&_last_warning) > WARNING_INTERVAL) {
+				// Sem acentos: o STATUSTEXT do MAVLink tem 50 caracteres e
+				// nem toda estação de solo lida bem com UTF-8.
+				mavlink_log_critical(&_mavlink_log_pub, "Inclinacao %.1f graus acima do limite (%.1f)",
+						     (double)tilt_deg, (double)limit_deg);
+				_last_warning = hrt_absolute_time();
+			}
+
+		} else if (_status.tilt_exceeded && tilt_deg < limit_deg - HYSTERESIS_DEG) {
+			_status.tilt_exceeded = false;
+
+			if (_status.armed) {
+				mavlink_log_info(&_mavlink_log_pub, "Inclinacao normalizada (%.0f graus)", (double)tilt_deg);
+			}
 		}
-
-		_status.tilt_exceeded = exceeded;
 	}
 
 	// 4) Tempo de voo
@@ -175,7 +191,7 @@ int TiltMonitor::print_usage(const char *reason)
 	PRINT_MODULE_DESCRIPTION(
 		R"DESCR_STR(
 ### Description
-Lab 3C do treinamento PX4: calcula a inclinação a 50 Hz, compara com TRN_TILT_WARN e publica tilt_status.
+Lab 3D do treinamento PX4: calcula a inclinação a 50 Hz, publica tilt_status e avisa o QGC quando passa de TRN_TILT_WARN.
 
 )DESCR_STR");
 

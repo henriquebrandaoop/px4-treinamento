@@ -1,4 +1,4 @@
-# Parâmetros do módulo tilt_monitor (Treinamento PX4 - lab 3C)
+# Parâmetros do módulo tilt_monitor (Treinamento PX4 - labs 3C e 3D)
 # O build gera o código C++ e a documentação (QGC) a partir deste arquivo.
 module_name: tilt_monitor
 

@@ -1,9 +1,10 @@
 /****************************************************************************
- * Treinamento PX4 - Lab 3C: parâmetros próprios
+ * Treinamento PX4 - Lab 3D: avisos para o operador
  * GABARITO
  *
- * Evolução do lab 3B: o limite de inclinação agora é o parâmetro
- * TRN_TILT_WARN (module.yaml), alterável pelo QGC ou por "param set".
+ * Evolução do lab 3C: quando a inclinação passa de TRN_TILT_WARN, o módulo
+ * manda uma mensagem que aparece no QGroundControl (MAVLink STATUSTEXT).
+ * Usa histerese para não ficar "piscando" perto do limite.
  ****************************************************************************/
 
 #pragma once
@@ -17,6 +18,7 @@
 #include <lib/mathlib/mathlib.h>
 #include <lib/matrix/matrix/math.hpp>
 #include <lib/perf/perf_counter.h>
+#include <lib/systemlib/mavlink_log.h>
 
 #include <uORB/Publication.hpp>
 #include <uORB/Subscription.hpp>
@@ -65,6 +67,13 @@ private:
 
 	tilt_status_s _status{};		// último estado publicado
 	hrt_abstime _last_run{0};		// para calcular dt
+
+	// Canal de mensagens para a estação de solo (tópico mavlink_log)
+	orb_advert_t _mavlink_log_pub{nullptr};
+	hrt_abstime _last_warning{0};		// para não inundar o QGC
+
+	static constexpr float HYSTERESIS_DEG{2.f};		// histerese do aviso
+	static constexpr hrt_abstime WARNING_INTERVAL{5_s};	// intervalo mínimo entre avisos
 
 	// Parâmetros. O nome do membro é livre; o tipo amarra ao parâmetro TRN_TILT_WARN.
 	DEFINE_PARAMETERS(

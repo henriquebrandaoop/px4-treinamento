@@ -1,14 +1,16 @@
 /****************************************************************************
  * Treinamento PX4 - Lab 3B: monitor de inclinação em work queue
- * PONTO DE PARTIDA
+ * GABARITO
  ****************************************************************************/
 
 #include "TiltMonitor.hpp"
 
 TiltMonitor::TiltMonitor() :
-	// TODO: escolha a work queue. Para um monitor sem pressa, lp_default.
 	ScheduledWorkItem(MODULE_NAME, px4::wq_configurations::lp_default)
 {
+	// O tópico só aparece no "uorb top" depois do primeiro publish.
+	// advertise() o anuncia já na partida.
+	_tilt_status_pub.advertise();
 }
 
 TiltMonitor::~TiltMonitor()
@@ -19,7 +21,8 @@ TiltMonitor::~TiltMonitor()
 
 bool TiltMonitor::init()
 {
-	// TODO: agende Run() a cada 20 ms (50 Hz) com ScheduleOnInterval().
+	// Executa Run() a cada 20 ms (50 Hz), independente de quem publica o quê.
+	ScheduleOnInterval(20_ms);
 	return true;
 }
 
@@ -38,39 +41,58 @@ void TiltMonitor::Run()
 	const float dt = (_last_run > 0) ? math::constrain((now - _last_run) * 1e-6f, 0.f, 0.1f) : 0.f;
 	_last_run = now;
 
-	// 1) Armado?
+	// 1) Estado de armado. Na borda de subida (desarmado -> armado) zeramos
+	//    as estatísticas do voo.
 	vehicle_status_s vehicle_status;
 
 	if (_vehicle_status_sub.update(&vehicle_status)) {
 		const bool armed = (vehicle_status.arming_state == vehicle_status_s::ARMING_STATE_ARMED);
 
-		// TODO: na borda de subida (desarmado -> armado) zere tilt_max e flight_time
+		if (armed && !_status.armed) {
+			_status.tilt_max = 0.f;
+			_status.flight_time = 0.f;
+		}
 
 		_status.armed = armed;
 	}
 
-	// 2) TODO: no ar ou no chão? Leia vehicle_land_detected e preencha
-	//          _status.in_air = !land_detected.landed
+	// 2) No ar ou no chão?
+	vehicle_land_detected_s land_detected;
 
-	// 3) Atitude
+	if (_vehicle_land_detected_sub.update(&land_detected)) {
+		_status.in_air = !land_detected.landed;
+	}
+
+	// 3) Atitude: pegamos sempre a amostra mais recente (copy), mesmo que
+	//    ela já tenha sido lida antes.
 	vehicle_attitude_s att;
 
 	if (_vehicle_attitude_sub.copy(&att)) {
 		const matrix::Quatf q(att.q);
+		const matrix::Eulerf euler(q);
 
-		// TODO: calcule roll e pitch (matrix::Eulerf) e a inclinação total.
-		//       Inclinação = ângulo entre o eixo z do corpo e a vertical:
-		//         const matrix::Dcmf R(q);
-		//         tilt = acosf(math::constrain(R(2, 2), -1.f, 1.f));
-		//       Atualize _status.roll, _status.pitch, _status.tilt e, se armado,
-		//       _status.tilt_max.
-		(void)q;
+		// R leva vetores do corpo (FRD) para a terra (NED).
+		// R(2,2) = componente "para baixo" do eixo z do corpo = cos(tilt)
+		const matrix::Dcmf R(q);
+		const float tilt = acosf(math::constrain(R(2, 2), -1.f, 1.f));
+
+		_status.roll = euler.phi();
+		_status.pitch = euler.theta();
+		_status.tilt = tilt;
+
+		if (_status.armed) {
+			_status.tilt_max = math::max(_status.tilt_max, tilt);
+		}
 	}
 
-	// 4) TODO: se armado e no ar, acumule dt em _status.flight_time
-	(void)dt;
+	// 4) Tempo de voo
+	if (_status.armed && _status.in_air) {
+		_status.flight_time += dt;
+	}
 
-	// 5) TODO: preencha _status.timestamp e publique com _tilt_status_pub.publish()
+	// 5) Publica
+	_status.timestamp = hrt_absolute_time();
+	_tilt_status_pub.publish(_status);
 
 	perf_end(_cycle_perf);
 }

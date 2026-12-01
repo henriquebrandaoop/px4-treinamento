@@ -1,8 +1,6 @@
-# Mensagens uORB externas.
-#
-# TODO (lab 3B): crie msg/TiltStatus.msg e adicione o nome do arquivo abaixo.
-# Cada arquivo listado vira um header em build/<alvo>/uORB/topics/.
+# Mensagens uORB externas: cada arquivo listado aqui vira um header
+# em build/<alvo>/uORB/topics/<nome_em_snake_case>.h
 set(config_msg_list_external
-	#TiltStatus.msg
+	TiltStatus.msg
 	PARENT_SCOPE
 )

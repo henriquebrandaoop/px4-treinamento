@@ -1,5 +1,4 @@
-# Treinamento PX4 - Labs 3B, 3C e 3D
-# TODO (lab 3C): adicione MODULE_CONFIG module.yaml
+# Treinamento PX4 - Lab 3B
 #
 # Atenção: em módulos EXTERNOS não use "DEPENDS px4_work_queue" (ou outras
 # bibliotecas internas do PX4). Os módulos externos são configurados antes

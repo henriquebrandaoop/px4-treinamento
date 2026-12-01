@@ -1,13 +1,9 @@
 /****************************************************************************
  * Treinamento PX4 - Lab 3B: monitor de inclinação em work queue
- * PONTO DE PARTIDA
+ * GABARITO
  *
- * Antes de compilar este módulo:
- *   1. crie msg/TiltStatus.msg (veja a página do lab no Notion)
- *   2. adicione TiltStatus.msg em msg/CMakeLists.txt
- *   3. descomente tilt_monitor em src/CMakeLists.txt
- *
- * Os labs 3C e 3D evoluem ESTE MESMO módulo (parâmetros e avisos).
+ * Roda numa work queue a 50 Hz, calcula a inclinação do veículo e publica
+ * o tópico próprio tilt_status (msg/TiltStatus.msg).
  ****************************************************************************/
 
 #pragma once
@@ -51,15 +47,15 @@ private:
 	// Assinaturas
 	uORB::Subscription _vehicle_attitude_sub{ORB_ID(vehicle_attitude)};
 	uORB::Subscription _vehicle_status_sub{ORB_ID(vehicle_status)};
-	// TODO: assinatura de vehicle_land_detected
+	uORB::Subscription _vehicle_land_detected_sub{ORB_ID(vehicle_land_detected)};
 
-	// TODO: publicação do tópico tilt_status
-	//       uORB::Publication<tilt_status_s> _tilt_status_pub{ORB_ID(tilt_status)};
+	// Publicação do nosso tópico
+	uORB::Publication<tilt_status_s> _tilt_status_pub{ORB_ID(tilt_status)};
 
 	// Contadores de desempenho: veja com "tilt_monitor status" ou "perf"
 	perf_counter_t _cycle_perf{perf_alloc(PC_ELAPSED, MODULE_NAME": cycle")};
 	perf_counter_t _interval_perf{perf_alloc(PC_INTERVAL, MODULE_NAME": interval")};
 
-	tilt_status_s _status{};		// último estado calculado
+	tilt_status_s _status{};		// último estado publicado
 	hrt_abstime _last_run{0};		// para calcular dt
 };

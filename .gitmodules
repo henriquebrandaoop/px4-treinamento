@@ -1,0 +1,6 @@
+[submodule "PX4-Autopilot"]
+	path = PX4-Autopilot
+	url = https://github.com/PX4/PX4-Autopilot.git
+	# O patch do logger (px4_patches/) altera arquivos do PX4. "dirty" evita que
+	# isso apareça como mudança no git status deste repositório.
+	ignore = dirty

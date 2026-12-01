@@ -22,7 +22,11 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-PX4_DIR="${PX4_DIR:-$HOME/PX4-Autopilot}"
+PX4_DIR="$REPO_DIR/PX4-Autopilot"
+if [ ! -f "$PX4_DIR/Makefile" ]; then
+	echo "erro: o PX4 ainda não foi baixado. Rode antes: ./scripts/setup_px4.sh" >&2
+	exit 1
+fi
 ARVORE="${1:?informe a árvore: labs ou gabarito/labXX}"
 ALVO="${2:-sitl}"
 
